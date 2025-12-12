@@ -1,0 +1,90 @@
+pipeline {
+  agent {
+    docker {
+      image 'harbey271/maven-docker-agent:v2'  // Maven + JDK 17, Docker CLI, Git
+      args '--user root -v /var/run/docker.sock:/var/run/docker.sock' // Running as root to avoid permission issues within the container
+      reuseNode true
+    }
+  }
+
+  environment {
+    SONAR_URL = "http://54.158.14.85:9000"
+    DOCKER_REGISTRY = "docker.io"
+    DOCKER_IMAGE = "harbey271/ultimate-cicd:${BUILD_NUMBER}"
+  }
+
+  stages {
+
+    stage('Checkout') {
+      steps {
+        // This checks out the repository into the workspace root.
+        git branch: 'main', url: 'https://github.com/Harbey-tech/Jenkins-Zero-To-Hero.git'
+      }
+    }
+
+    stage('Build and Test') {
+      steps {
+        // Use 'dir' wrapper for clarity when moving into subdirectories for complex tasks
+        dir('java-maven-sonar-argocd-helm-k8s/spring-boot-app') {
+           sh 'mvn clean package'
+        }
+      }
+    }
+
+    stage('Static Code Analysis') {
+      steps {
+        withCredentials([string(credentialsId: 'sonarqube', variable: 'SONAR_AUTH_TOKEN')]) {
+          dir('java-maven-sonar-argocd-helm-k8s/spring-boot-app') {
+            sh "mvn sonar:sonar -Dsonar.login=\$SONAR_AUTH_TOKEN -Dsonar.host.url=${SONAR_URL}"
+          }
+        }
+      }
+    }
+
+    stage('Build and Push Docker Image') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'docker-cred', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+          dir('java-maven-sonar-argocd-helm-k8s/spring-boot-app') {
+            sh '''
+              docker build -t ${DOCKER_IMAGE} .
+              echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin ${DOCKER_REGISTRY}
+              docker push ${DOCKER_IMAGE}
+            '''
+          }
+        }
+      }
+    }
+
+    stage('Update Deployment File') {
+      environment {
+        GIT_REPO_NAME = "Jenkins-Zero-To-Hero"
+        GIT_USER_NAME = "Harbey-tech"
+      }
+      steps {
+        withCredentials([string(credentialsId: 'github', variable: 'GITHUB_TOKEN')]) {
+          // Ensure all git operations happen in the root directory where the .git folder is located.
+          dir("${WORKSPACE}") {
+            sh '''
+              # FIX: Add the workspace to Git's list of safe directories to resolve 'not in a git directory' error
+              git config --global --add safe.directory ${WORKSPACE}
+
+              # Set the git config user identity
+              git config user.email "harbey2965@gmail.com"
+              git config user.name "Harbey-tech"
+
+              # Use sed to replace the image tag in the manifest file
+              sed -i "s/replaceImageTag/${BUILD_NUMBER}/g" java-maven-sonar-argocd-helm-k8s/spring-boot-app-manifests/deployment.yml
+
+              # Add the modified file, commit, and push
+              git add java-maven-sonar-argocd-helm-k8s/spring-boot-app-manifests/deployment.yml
+              git commit -m "Update deployment image to version ${BUILD_NUMBER}" || echo "No changes to commit"
+
+              # Push changes back to the main branch using the token for authentication
+              git push https://${GITHUB_TOKEN}@github.com/${GIT_USER_NAME}/${GIT_REPO_NAME}.git HEAD:main
+            '''
+          }
+        }
+      }
+    }
+  }
+}
