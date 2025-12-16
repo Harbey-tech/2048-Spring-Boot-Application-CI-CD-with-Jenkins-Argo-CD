@@ -1,51 +1,36 @@
 # Spring Boot based Java web application
  
-This is a simple Sprint Boot based Java application that can be built using Maven. Sprint Boot dependencies are handled using the pom.xml 
-at the root directory of the repository.
+This project demonstrates a complete CI/CD pipeline for a Java application, automating build, test, and deployment using Jenkins, Helm, Argo CD, and Kubernetes.
 
-This is a MVC architecture based application where controller returns a page with title and message attributes to the view.
+🛠 Tools & Technologies
 
-## Execute the application locally and access it using your browser
+CI/CD & GitOps: Jenkins, Argo CD
 
-Checkout the repo and move to the directory
+Container & Orchestration: Docker, Kubernetes (local/test cluster), Helm
 
-```
-git clone https://github.com/iam-veeramalla/Jenkins-Zero-To-Hero/java-maven-sonar-argocd-helm-k8s/sprint-boot-app
-cd java-maven-sonar-argocd-helm-k8s/sprint-boot-app
-```
+Build & Test: Maven
 
-Execute the Maven targets to generate the artifacts
+Code Quality: SonarQube
 
-```
-mvn clean package
-```
+Version Control: Git, GitHub
 
-The above maven target stroes the artifacts to the `target` directory. You can either execute the artifact on your local machine
-(or) run it as a Docker container.
+Pipeline Stages
 
-** Note: To avoid issues with local setup, Java versions and other dependencies, I would recommend the docker way. **
+Checkout – Pull code from Git repository
 
+Build – Compile and package Java application using Maven
 
-### Execute locally (Java 11 needed) and access the application on http://localhost:8080
+Unit Testing – Run JUnit and Mockito tests
 
-```
-java -jar target/spring-boot-web.jar
-```
+Code Quality Analysis – SonarQube scan for maintainability, coverage, and bugs
 
-### The Docker way
+Package Application – Build Docker image and tag with commit SHA
 
-Build the Docker Image
+Deploy to Test Environment – Kubernetes deployment via Helm
 
-```
-docker build -t ultimate-cicd-pipeline:v1 .
-```
+Acceptance Testing – Run automated tests on deployed environment
 
-```
-docker run -d -p 8010:8080 -t ultimate-cicd-pipeline:v1
-```
-
-Hurray !! Access the application on `http://<ip-address>:8010`
-
+Promote to Production – GitOps deployment using Argo CD
 
 ## Next Steps
 
